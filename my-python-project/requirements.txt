@@ -1,0 +1,6 @@
+Flask
+requests
+pytest
+pandas
+matplotlib
+polygon-api-client
