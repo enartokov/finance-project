@@ -1,11 +1,11 @@
 import os
+from pathlib import Path
 
-from polygon import RESTClient
-from dotenv import load_dotenv
-import pandas as pd
+import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import matplotlib.ticker as ticker
-import matplotlib.dates as mdates
+import pandas as pd
+from polygon import RESTClient
 
 
 def build_client() -> RESTClient:
@@ -14,11 +14,26 @@ def build_client() -> RESTClient:
     Raises:
         RuntimeError: if the API key is missing.
     """
-    load_dotenv()
+    load_env_file()
     api_key = os.getenv("POLYGON_API_KEY")
     if not api_key:
         raise RuntimeError("Set the POLYGON_API_KEY environment variable.")
     return RESTClient(api_key)
+
+
+def load_env_file(env_path: str = ".env") -> None:
+    """Load environment variables from a .env file if it exists."""
+
+    env_file = Path(env_path)
+    if not env_file.exists():
+        return
+
+    for line in env_file.read_text().splitlines():
+        if not line or line.strip().startswith("#") or "=" not in line:
+            continue
+
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip())
 
 
 def fetch_short_interest(
@@ -48,7 +63,9 @@ def fetch_short_interest(
     return df
 
 
-def plot_short_interest(data: pd.DataFrame, ticker_symbol: str) -> None:
+def plot_short_interest(
+    data: pd.DataFrame, ticker_symbol: str, *, show_plot: bool = True
+) -> None:
     """Plot the fetched short interest data."""
     plt.figure(figsize=(10, 5))
     plt.plot(
@@ -69,20 +86,29 @@ def plot_short_interest(data: pd.DataFrame, ticker_symbol: str) -> None:
     plt.gca().yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
 
     plt.tight_layout()
-    plt.show()
+    if show_plot:
+        plt.show()
+    else:
+        plt.close()
 
 
-def main() -> None:
+def main(
+    ticker_symbol: str | None = None,
+    *,
+    client: RESTClient | None = None,
+    show_plot: bool = True,
+) -> pd.DataFrame:
     """Entrypoint for fetching and plotting short interest data."""
-    client = build_client()
-    ticker_symbol = (
-        input(f"Enter a ticker symbol: ").strip().upper()
-    )
+
+    client = client or build_client()
+    ticker_symbol = ticker_symbol or input("Enter a ticker symbol: ").strip().upper()
+
     short_interest = fetch_short_interest(
         client, ticker_symbol, "2025-10-01", "2025-11-18"
     )
     print(short_interest)
-    plot_short_interest(short_interest, ticker_symbol)
+    plot_short_interest(short_interest, ticker_symbol, show_plot=show_plot)
+    return short_interest
 
 
 if __name__ == "__main__":
